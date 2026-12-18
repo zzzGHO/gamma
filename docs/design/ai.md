@@ -310,9 +310,10 @@ nothing: its access is its token's.
 Each page, each folder and the library have a conversation of their own.
 Renaming or moving a folder keeps its conversation; deleting the folder
 files its chats into the library's history. *New chat* archives the
-conversation. Gamma AI chats belong to the workspace: its members can read them,
-and they are in its backups. A viewer's chat stays in their tab, marked
-*Not saved*.
+conversation. Gamma AI chats belong to the requesting account: each member
+has their own conversation and history, even in a shared workspace. A
+viewer may save their own private chat; the old workspace-shared chats are
+legacy and never travel in a backup or export.
 
 ## Skills
 

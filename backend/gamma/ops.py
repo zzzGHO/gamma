@@ -1956,6 +1956,8 @@ def _purge(conn, page_id: str, actor: str) -> list:
     conn.execute("DELETE FROM page_ops WHERE page_id = ?", (page_id,))
     conn.execute("DELETE FROM chats WHERE bucket = ?", (page_id,))
     conn.execute("DELETE FROM chat_history WHERE bucket = ?", (page_id,))
+    conn.execute("DELETE FROM private_chats WHERE bucket = ?", (page_id,))
+    conn.execute("DELETE FROM private_chat_history WHERE bucket = ?", (page_id,))
     conn.execute("DELETE FROM computer_chats WHERE bucket = ?", (page_id,))
     conn.execute("DELETE FROM computer_chat_runs WHERE bucket = ?", (page_id,))
     if not trashed:

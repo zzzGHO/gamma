@@ -85,7 +85,7 @@ def test_only_page_roots_can_be_shared(bob):
     assert bob.post("/api/share/does_not_exist").status_code == 404
 
 
-def test_shared_chat_is_scoped_and_read_only(bob, carol, anon):
+def test_shared_chat_is_private_and_share_links_cannot_read_it(bob, carol, anon):
     page = make_page(bob, "Shared conversation")
     other = make_page(bob, "Private conversation")
     folder = make_folder(bob, "private/folder")
@@ -97,7 +97,8 @@ def test_shared_chat_is_scoped_and_read_only(bob, carol, anon):
     q = {"share": token}
 
     for viewer in (anon, carol, bob):
-        assert viewer.get(f"/api/chats/{page['id']}", params=q).json() == saved
+        # Private chats are never part of a share link's view.
+        assert viewer.get(f"/api/chats/{page['id']}", params=q).json() == {"messages": [], "title": ""}
         for bucket in (other["id"], "home", folder):
             assert viewer.get(f"/api/chats/{bucket}", params=q).status_code == 403
     assert anon.get(f"/api/chats/{page['id']}").status_code == 401
@@ -117,7 +118,7 @@ def test_shared_chat_is_scoped_and_read_only(bob, carol, anon):
         ):
             assert viewer.request(method, path, params=q, json=body).status_code == 403
     own = bob.get(f"/api/chats/{page['id']}").json()
-    assert {k: v for k, v in own.items() if k != "updated_at"} == saved  # a member's read carries the version
+    assert {k: v for k, v in own.items() if k != "updated_at"} == saved  # a member's own read carries the version
     assert anon.get(f"/api/chats/{page['id']}", params=q).status_code == 401
     bob.put(f"/api/share-settings/{page['id']}", json={"audience": "list", "role": "view"})
     assert carol.get(f"/api/chats/{page['id']}", params=q).status_code == 403
@@ -794,11 +795,11 @@ def test_folder_share_imports_into_another_gamma(bob, anon):
     assert got["trees"] == {"xi-shared": ("folders", "folders"), "sub": ("folders", "xi-shared"),
                             "xi-tag": ("labels", "labels")}
     assert got["filed"] == {inside["id"]: (["xi-shared"], ["xi-tag"]), deeper["id"]: (["sub"], ["xi-tag"])}
-    assert got["chats"] == {inside["id"]} and got["history"] == set()
+    assert got["chats"] == set() and got["history"] == set()
     # a member's own export of the folder still carries all of it
     member = _export_db(bob.get(f"/api/folders/{shared}/export", params={"mode": "gamma"}).content)
     assert member["trees"].keys() == {"xi-private", "xi-mid", "xi-shared", "sub", "xi-hidden", "xi-elsewhere", "xi-tag"}
-    assert member["chats"] == {inside["id"], shared, sub} and member["history"] == {inside["id"]}
+    assert member["chats"] == set() and member["history"] == set()
 
     make_user("erin_share", "erinpw1234567")
     erin = login("erin_share", "erinpw1234567")
@@ -845,7 +846,7 @@ def test_page_share_export_carries_no_folders_or_labels(bob, anon):
     token = _share(bob, page["id"], audience="anyone")["token"]
     got = _export_db(anon.get(f"/api/pages/{page['id']}/export", params={"share": token, "mode": "gamma"}).content)
     assert got["trees"] == {} and got["filed"] == {page["id"]: ([], [])}
-    assert got["chats"] == {page["id"]} and got["history"] == set()
+    assert got["chats"] == set() and got["history"] == set()
 
 
 def test_folder_share_reads_only_its_pages_assets(bob, anon):

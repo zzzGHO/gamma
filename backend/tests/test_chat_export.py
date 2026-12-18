@@ -209,8 +209,9 @@ def test_a_viewer_exports_and_another_workspace_reads_nothing(with_pdf):
     assert r.status_code == 200, r.text
     url = r.json()["url"]
     messages = [{"role": "user", "text": "lab figure", "images": [{"kind": "pasted", "url": url}]}]
-    # A viewer can't save a chat, but reads the workspace's pictures into a file.
-    assert viewer.put("/api/chats/home", json={"messages": messages}, headers=lab).status_code == 403
+    # A viewer may save their own private chat, and reads the workspace's
+    # pictures into a file.
+    assert viewer.put("/api/chats/home", json={"messages": messages}, headers=lab).status_code == 200
     _, assets = _unzip(_export(viewer, messages, "Lab", headers=lab))
     assert list(assets.values()) == [c.get(url, headers=lab).content]
     # The viewer's own workspace holds neither that picture nor the paper.

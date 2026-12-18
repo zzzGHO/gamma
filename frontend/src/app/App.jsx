@@ -778,23 +778,25 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // Auth state: null=loading, false=logged out, {user, is_guest}=logged in
   const [authUser, setAuthUser] = useState(shareMode ? {user:"_public"} : null);
   useWriter({ linkName, shareMode, viewer: shareInfo?.viewer, author: workspace?.author, user: authUser?.user });
-  // Chats and the recents covers are the workspace's, and only its editors
-  // and owners write them: a viewer's conversation stays in the tab (ChatDock
-  // `canSave`), its covers in this browser. So does everyone's while the
-  // workspace is being deleted (actingRole).
+  // Covers are the workspace's, and only its editors and owners write them:
+  // a viewer's covers stay in this browser. Chat is different: every member
+  // has their own private conversation (backend `private_chats`), so
+  // `canSaveChat` allows viewers too; only a share link, a guest, or a
+  // workspace being deleted has no saved chat.
   const canWriteWorkspace = !shareMode && actingRole(workspace) !== "viewer";
+  const canSaveChat = !shareMode && !!workspace && !workspace.deleting;
   const chatSession = useMemo(() => createChatSession((key, messages, updatedAt) => {
     if (getExpectedUser() !== authUser?.user || getCurrentWorkspace() !== wsId) {
       throw new Error("The account or workspace changed.");
     }
-    if (!canWriteWorkspace) return Promise.resolve({ updated_at: updatedAt });
+    if (!canSaveChat) return Promise.resolve({ updated_at: updatedAt });
     // Conditional on the version this tab's copy is based on: a 409 brings
     // the stored conversation for the session to merge (chat/chatSession.js).
     return apiJson(`${API}/chats/${encodeURIComponent(key)}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages, updated_at: updatedAt }),
     });
-  }), [authUser?.user, wsId, canWriteWorkspace]);
+  }), [authUser?.user, wsId, canSaveChat]);
   const [loginUser, setLoginUser] = useState("");
   const [loginPass, setLoginPass] = useState("");
   const [loginError, setLoginError] = useState(""); // a message, or {text, field} (LoginPage)
@@ -12986,7 +12988,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
           {...common}
           session={chatSession}
           readOnly={shareMode}
-          canSave={canWriteWorkspace}
+          canSave={canSaveChat}
           onClose={onClose}
           doc={doc} focusedBlockId={focusedBlockId} homeBlocks={knownBlocks} pickerPages={pickerPages} libraryTree={libTree} pageTitle={pageTitle}
           openTabs={openTabs} recentViews={recentViews}

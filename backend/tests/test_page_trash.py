@@ -88,7 +88,7 @@ def test_trash_and_restore_round_trip(owner):
     # the page's content is all still there: blocks, chat
     assert _row(ws, note["id"])[0] == page["id"]
     with connect_pages_db(ws) as conn:
-        assert conn.execute("SELECT 1 FROM chats WHERE bucket = ?", (page["id"],)).fetchone()
+        assert conn.execute("SELECT 1 FROM private_chats WHERE bucket = ?", (page["id"],)).fetchone()
 
     restored = owner.post(f"/api/trash/{page['id']}/restore")
     assert restored.status_code == 200, restored.text

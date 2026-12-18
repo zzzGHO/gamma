@@ -286,9 +286,15 @@ def test_an_older_backup_brings_its_chats_into_pages_db(tmp_path):
         z.write(pages_db, "pages.db")
         z.write(data_db, "data.db")
 
-    def chats_of(c):
-        return (c.get("/api/chats/niOldPage").json()["messages"], c.get("/api/chats/home").json()["messages"],
-                [s["id"] for s in c.get("/api/chat-history", params={"bucket": "niOldPage"}).json()["sessions"]])
+    def chats_of(ws):
+        # Old data.db chats are migrated into the legacy shared tables and
+        # intentionally stay hidden from the new private-chat API.
+        with connect_pages_db(ws) as conn:
+            page = conn.execute("SELECT messages FROM chats WHERE bucket = ?", ("niOldPage",)).fetchone()
+            library = conn.execute("SELECT messages FROM chats WHERE bucket = 'home'").fetchone()
+            history = [r[0] for r in conn.execute(
+                "SELECT id FROM chat_history WHERE bucket = ? ORDER BY updated_at DESC", ("niOldPage",))]
+        return (json.loads(page[0]) if page else [], json.loads(library[0]) if library else [], history)
 
     everything = ([{"role": "user", "text": "about the page"}], [{"role": "user", "text": "about the library"}],
                   ["niOldEntry"])
@@ -296,7 +302,8 @@ def test_an_older_backup_brings_its_chats_into_pages_db(tmp_path):
         make_user(name, PW)
         c, ws = login(name, PW), workspace_of(name)
         ws_backup.restore_zip(ws, zpath, mode)
-        assert chats_of(c) == everything, mode
+        assert chats_of(ws) == everything, mode
+        assert c.get("/api/chats/niOldPage").json()["messages"] == []
         assert [h["block_id"] for h in _search(c, "platypus")["results"]] == ["niOldNote"]
         assert _search(c, "stale")["results"] == []
         with closing(sqlite3.connect(ws_db_path(ws, "data.db"))) as conn:
@@ -311,6 +318,6 @@ def test_an_older_backup_brings_its_chats_into_pages_db(tmp_path):
     assert planned["chat:home"]["action"] == "create" and planned["chat:home"]["source_paths"] == ["pages.db"]
     result = ws_backup.restore_zip(ws, zpath, "merge", selected={"page:niOldPage"})
     assert result["chats_added"] == 2  # the page's conversation and its earlier one; not the library's
-    messages, library, history = chats_of(c)
+    messages, library, history = chats_of(ws)
     assert (messages, library, history) == (everything[0], [], ["niOldEntry"])
     assert ws_backup.preview_zip(ws, zpath)["pages"][0]["action"] == "skip"  # nothing new left but the library chat

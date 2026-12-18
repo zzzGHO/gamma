@@ -48,7 +48,7 @@ from .textnorm import normalize_text
 # The data-directory schema version this code expects (users.db
 # ``PRAGMA user_version``). Bump it together with a new step in
 # gamma/migrations.py — never without one, never without bumping.
-SCHEMA_VERSION = 75
+SCHEMA_VERSION = 76
 # A workspace's pages.db keeps a version of its own (its ``PRAGMA
 # user_version``): the newest step whose per-workspace part has run on it
 # (gamma/migrations.py WORKSPACE_STEPS). One stamped 0 is at this version:
@@ -1092,6 +1092,37 @@ CHATS_SCHEMA = [
     )""",
     "CREATE INDEX IF NOT EXISTS chat_history_bucket ON chat_history (bucket, updated_at)",
 ]
+
+# private_chats = the Gamma AI chats of one account, kept separately from the
+# workspace's shared chats.  A private chat is still anchored to a page,
+# folder or "home" bucket, but every account has its own active conversation
+# and history for that bucket.  These tables are deliberately additive: the
+# old `chats` / `chat_history` rows are left untouched as legacy shared chats,
+# so an upgrade never has to guess which member owned an old conversation.
+# They are in PRIVATE_TABLES and therefore never travel in a workspace export
+# or backup.  Notes, highlights, comments and the pages themselves stay
+# shared in the workspace.
+PRIVATE_CHATS_SCHEMA = [
+    """CREATE TABLE IF NOT EXISTS private_chats (
+        bucket TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        messages TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (bucket, user_id)
+    )""",
+    """CREATE TABLE IF NOT EXISTS private_chat_history (
+        id TEXT PRIMARY KEY,
+        bucket TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        messages TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS private_chat_history_bucket "
+    "ON private_chat_history (user_id, bucket, updated_at)",
+]
 # computer_chats = the conversations of a chat with a computer's agent
 # (gamma/local_agents/chats.py, docs/dev/local_agents.md "The chat's
 # computer side"), not chats: one account's (`user_id`), read by it and by
@@ -1582,6 +1613,7 @@ PAGES_SCHEMA = [
     "CREATE INDEX IF NOT EXISTS idx_agent_changes_bucket ON agent_changes(account, source, token_id, at)",
     WORKSPACE_PREFS_SCHEMA,
     *CHATS_SCHEMA,
+    *PRIVATE_CHATS_SCHEMA,
     *COMPUTER_CHATS_SCHEMA,
     *COMMENTS_SCHEMA,
     *BLOCK_FTS_SCHEMA,

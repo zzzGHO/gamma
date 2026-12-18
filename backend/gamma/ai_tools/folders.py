@@ -110,12 +110,17 @@ def _folder_chats(conn, ids) -> dict[str, int]:
     """``{folder id: conversations}`` that deleting the folders ``ids`` files
     into the library chat's history (routers/chats.file_into_home): a
     folder's active conversation when it holds messages, and its earlier
-    ones."""
+    ones — for every account's private chats as well as any legacy shared
+    rows still in the old tables."""
     ids = json.dumps(sorted(ids))
     return dict(conn.execute(
         "SELECT bucket, COUNT(*) FROM (SELECT bucket FROM chats WHERE bucket IN (SELECT value FROM json_each(?)) "
         "AND COALESCE(messages, '') NOT IN ('', '[]') UNION ALL SELECT bucket FROM chat_history "
-        "WHERE bucket IN (SELECT value FROM json_each(?))) GROUP BY bucket", (ids, ids)).fetchall())
+        "WHERE bucket IN (SELECT value FROM json_each(?)) UNION ALL "
+        "SELECT bucket FROM private_chats WHERE bucket IN (SELECT value FROM json_each(?)) "
+        "AND COALESCE(messages, '') NOT IN ('', '[]') UNION ALL SELECT bucket FROM private_chat_history "
+        "WHERE bucket IN (SELECT value FROM json_each(?))) GROUP BY bucket",
+        (ids, ids, ids, ids)).fetchall())
 
 
 def _tree_revert(tree: str, rows, carried: dict) -> dict | None:

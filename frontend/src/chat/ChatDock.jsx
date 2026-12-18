@@ -2488,6 +2488,11 @@ export default function ChatDock({
         {t("Not saved")}
       </span>
     ) : null}
+    {actions.length > 0 && canSave && !onComputer ? (
+      <span className="uiTag" title={t("Only you can see this conversation")}>
+        {t("Private")}
+      </span>
+    ) : null}
   </>;
 
   return (

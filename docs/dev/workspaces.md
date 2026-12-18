@@ -243,10 +243,12 @@ Workspace IDs are random and stable. Renaming an account or workspace changes
 database rows without moving files. Schema upgrades run through the
 [versioned migration system](migrations.md).
 
-Workspace members share chats, cover snapshots, kept translations and the
-translation glossary as well as pages. Like pages, only editors and owners
-change them (a viewer's chat and covers stay
-in its browser tab). AI keys, provider choice and the preference profile
+Workspace members share pages, cover snapshots, kept translations and the
+translation glossary. AI chats are account-private in a shared workspace
+too (`private_chats` / `private_chat_history`): each member has their own
+conversation and history, so two members asking the same page do not merge.
+Covers are still editors' (a viewer's covers stay in its browser tab). AI
+keys, provider choice and the preference profile
 (appearance, reading, library and chat settings, [settings.md](settings.md))
 belong to the account. Open tabs, recents, reading positions and saved
 layouts belong to an **account and workspace**; the server keeps the
@@ -724,9 +726,9 @@ app are [synced_vaults.md](synced_vaults.md).
 
 - Some viewer screens still expose write controls; the server refuses those
   operations. Effective permissions remain a server decision.
-- Shared workspace chats are visible to other workspace members. There is
-  one conversation per page or folder: two members asking at once end up in
-  one merged conversation ([chat_history.md](chat_history.md)).
+- AI chats are private per account and page/folder; two members asking at
+  once are separate conversations. There is no shared-chat mode in this
+  fork ([chat_history.md](chat_history.md)).
 - The account directory is visible to every signed-in non-guest account.
 - Pages cross between workspaces as copies ("Copies between workspaces"):
   there is no move, and a selection's copy stops at 10,000 pages

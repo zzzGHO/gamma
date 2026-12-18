@@ -179,9 +179,9 @@ def test_merge_adds_missing_pages_and_keeps_existing(mdonor, mreceiver):
 
     titles = _root_titles(mreceiver)
     assert "Receiver keeps this" in titles and "Merge donor paper" in titles
-    # the whole subtree and the page's chat came along
+    # the whole subtree came along; private AI chats are not part of the import
     assert mreceiver.get(f"/api/blocks/{child['id']}").status_code == 200
-    assert mreceiver.get(f"/api/chats/{page['id']}").json()["messages"]
+    assert mreceiver.get(f"/api/chats/{page['id']}").json()["messages"] == []
     assert mreceiver.get(up.json()["source_url"]).content == b"%PDF-1.4 merge"
 
 

@@ -1,9 +1,16 @@
 # Chat history
 
 Where a chat conversation is kept: one bucket per page, folder or the
-library root, the active conversation of each, and the archive of earlier
-ones; and how one is exported with its pictures. The chat request itself is
-in [ai.md](ai.md).
+library root, but a separate active conversation and archive for each
+account; and how one is exported with its pictures. The chat request itself
+is in [ai.md](ai.md).
+
+Gamma AI chats are account-private even in a shared workspace. They live in
+`private_chats` / `private_chat_history` (pages.db), keyed by `user_id` and
+bucket; notes, highlights, comments and the pages stay the workspace's. The
+old `chats` / `chat_history` tables remain as legacy shared chats and these
+routes neither read nor write them. A share link never reads a private chat;
+the chat export, workspace export and backup do not carry one.
 
 A conversation with a computer's agent (Codex or Claude Code,
 [local_agents.md](local_agents.md) "The chat's computer side") keeps
@@ -97,21 +104,24 @@ isn't saved" with Retry until a save goes through. Covered by `tests/chatConflic
 `backend/tests/test_chat_versions.py` and the e2e step "two tabs asking in
 one conversation".
 
-Chats belong to the workspace, and only its editors change them
-(`require_ws(write=True)` on every chat write). A workspace viewer asks the
-AI with the reading tools, but its conversation stays in the tab: App's
-save does nothing for it, the dock shows a "Not saved" tag, hides History,
-and New chat starts over locally.
+Chats belong to the requesting account (and workspace). A viewer may save
+their own private conversation even though the page stays read-only; a
+share-link visitor or guest cannot read a member's chat, and an integration
+token reaches only its own account's rows (with its scope for writes). The
+old "Not saved" viewer mode is gone for workspace
+members: every member's chat is saved, but only for that account. The
+legacy `chats` / `chat_history` rows are preserved and never rewritten.
 
 ## Stored conversations
 
-Each bucket keeps its earlier conversations. `chats` (in the workspace's
-pages.db, beside the pages they are about) holds the
-one ACTIVE conversation per bucket — what the panel shows and autosaves —
-plus its `title`, its `updated_at` the conversation's version; `chat_history`
-holds the archived ones (`id, bucket, title, messages, created_at,
-updated_at`). Routes: `gamma/routers/chats.py`, prefixes `/api/chats` (the
-active conversation) and `/api/chat-history` (the archive).
+Each account and bucket keeps its earlier conversations. `private_chats` (in
+the workspace's pages.db, beside the pages they are about) holds the one
+ACTIVE conversation per `(bucket, user_id)` — what the panel shows and
+autosaves — plus its `title`, its `updated_at` the conversation's version;
+`private_chat_history` holds the archived ones (`id, bucket, user_id, title,
+messages, created_at, updated_at`). Routes: `gamma/routers/chats.py`,
+prefixes `/api/chats` (the active conversation) and `/api/chat-history` (the
+archive).
 
 `messages` is the client's JSON. A user message that ran skills keeps
 `skills: [{id, name, args}]`, its `text` with their mentions, and never a

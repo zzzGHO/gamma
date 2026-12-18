@@ -813,9 +813,10 @@ tasks"); a turn's changes to a work folder's files are reviewed as
 suggestions or kept changes ("The queue and the turn"), each file's on the
 turn's card ("The client").
 
-- **The conversation is not a chat.** Gamma AI's chats are the workspace's
-  (every member and a share read them, they travel in backups and exports,
-  `read_chats` reads them); the computer's are their account's alone, in their
+- **The conversation is not a chat.** Gamma AI's chats are each account's
+  private conversations (`private_chats` / `private_chat_history`; a share,
+  workspace backup or export never reads them, and `read_chats` reads only
+  the requester's); the computer's are their account's alone, in their
   own table of the bucket's server's pages.db, `computer_chats`
   (`db.COMPUTER_CHATS_SCHEMA`; step 59 gave it `bucket` and `dir`, step 62
   `thread_id`, [migrations.md](migrations.md)),
