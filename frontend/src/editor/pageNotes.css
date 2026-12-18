@@ -18,6 +18,85 @@
   font-weight: 600;
 }
 
+.pageNotesList {
+  max-height: 210px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 8px;
+}
+
+.pageNoteRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border, #ddd);
+  cursor: pointer;
+}
+
+.pageNoteRow:last-child {
+  border-bottom: 0;
+}
+
+.pageNoteRow:hover {
+  background: var(--hover, rgba(127, 127, 127, 0.08));
+}
+
+.pageNoteRow.selected {
+  background: var(--selected, rgba(66, 133, 244, 0.12));
+}
+
+.pageNoteRowMain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.pageNoteRowTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.pageNoteRowSnippet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.84em;
+  opacity: 0.65;
+}
+
+.pageNoteRowMeta {
+  font-size: 0.78em;
+  opacity: 0.65;
+}
+
+.pageNoteRowChecks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 0 0 auto;
+  gap: 2px;
+  font-size: 0.78em;
+  cursor: default;
+}
+
+.pageNoteRowChecks label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pageNoteRowState {
+  opacity: 0.65;
+  white-space: nowrap;
+}
+
 .pageNotesHint {
   padding: 8px 2px;
   opacity: 0.7;
@@ -28,12 +107,17 @@
   color: var(--danger, #b42318);
 }
 
-.pageNote {
+.pageNote,
+.pageNoteEditor {
   margin: 0 0 10px;
   padding: 10px 12px;
   border: 1px solid var(--border, #ddd);
   border-radius: 8px;
   background: var(--surface, transparent);
+}
+
+.pageNoteEditor {
+  margin-top: 14px;
 }
 
 .pageNoteHead {
@@ -106,4 +190,16 @@
   margin-top: 8px;
   font-size: 0.86em;
   opacity: 0.85;
+}
+
+.pageNoteSaved {
+  align-self: center;
+  font-size: 0.8em;
+  opacity: 0.65;
+}
+
+.pageNoteEditorHint {
+  margin-top: 8px;
+  font-size: 0.82em;
+  opacity: 0.65;
 }
