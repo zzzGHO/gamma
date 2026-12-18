@@ -48,7 +48,7 @@ from .textnorm import normalize_text
 # The data-directory schema version this code expects (users.db
 # ``PRAGMA user_version``). Bump it together with a new step in
 # gamma/migrations.py — never without one, never without bumping.
-SCHEMA_VERSION = 76
+SCHEMA_VERSION = 77
 # A workspace's pages.db keeps a version of its own (its ``PRAGMA
 # user_version``): the newest step whose per-workspace part has run on it
 # (gamma/migrations.py WORKSPACE_STEPS). One stamped 0 is at this version:
@@ -1123,6 +1123,38 @@ PRIVATE_CHATS_SCHEMA = [
     "CREATE INDEX IF NOT EXISTS private_chat_history_bucket "
     "ON private_chat_history (user_id, bucket, updated_at)",
 ]
+
+# Page notes (docs/dev/page_notes.md): each account may keep several private
+# notes on a page; a note explicitly shared with a shared workspace moves to
+# shared_notes and carries its author.  Private rows never enter a workspace
+# backup or export; shared rows do.  Notes are independent of the page's
+# existing block tree (the original notes/highlights stay as they were).
+PRIVATE_NOTES_SCHEMA = [
+    """CREATE TABLE IF NOT EXISTS private_notes (
+        id TEXT PRIMARY KEY,
+        page_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '',
+        allow_edit INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS private_notes_page_user ON private_notes (page_id, user_id, updated_at)",
+    """CREATE TABLE IF NOT EXISTS shared_notes (
+        id TEXT PRIMARY KEY,
+        page_id TEXT NOT NULL,
+        owner_id TEXT NOT NULL,
+        author_name TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '',
+        allow_edit INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS shared_notes_page ON shared_notes (page_id, updated_at)",
+    "CREATE INDEX IF NOT EXISTS shared_notes_owner ON shared_notes (owner_id)",
+]
 # computer_chats = the conversations of a chat with a computer's agent
 # (gamma/local_agents/chats.py, docs/dev/local_agents.md "The chat's
 # computer side"), not chats: one account's (`user_id`), read by it and by
@@ -1614,6 +1646,7 @@ PAGES_SCHEMA = [
     WORKSPACE_PREFS_SCHEMA,
     *CHATS_SCHEMA,
     *PRIVATE_CHATS_SCHEMA,
+    *PRIVATE_NOTES_SCHEMA,
     *COMPUTER_CHATS_SCHEMA,
     *COMMENTS_SCHEMA,
     *BLOCK_FTS_SCHEMA,

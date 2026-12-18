@@ -13,7 +13,7 @@ from collections import Counter, OrderedDict
 from typing import NamedTuple
 from urllib.request import Request as URLRequest
 
-from . import comments, ink as inkmod, names as names_mod
+from . import comments, ink as inkmod, names as names_mod, page_notes
 from .ai_pictures import picture as _picture
 from .ai_protocols.base import Protocol, reasoning_text
 from .blocks_store import (FOLDERS, LABELS, PATH_SEP, fetch_subtree, filed_folders, filing, folder_paths, label_names,
@@ -2224,6 +2224,7 @@ def page_report_section(connection, ws: str, page_id: str, pdf_budget: int,
                         pdf_offset: int = 0, pdf_page: int = 1,
                         document_text: str | None = None,
                         include_notes: bool = True, notes_budget: int = 0,
+                        note_user: str = "",
                         report: dict | None = None,
                         notes_seen: dict | None = None, listing: bool = True,
                         from_line: int = 1, to_line: int | None = None, threads: bool = True,
@@ -2381,6 +2382,10 @@ def page_report_section(connection, ws: str, page_id: str, pdf_budget: int,
         shown.append("User's notes:\n" + "\n".join(notes))
     elif include_notes and not view and not highlights:
         shown.append("User's notes: (this page has no notes yet)")
+    if include_notes and note_user:
+        extra = page_notes.context_lines(connection, page_id, note_user)
+        if extra:
+            shown.append("Private and shared page notes:\n" + "\n".join(extra))
     text = "\n\n".join(shown)
     if notes_budget > 0 and len(text) > notes_budget:
         text = (text[:notes_budget] + f"\n… (+{len(text) - notes_budget:,} more chars of notes not "
@@ -2404,7 +2409,8 @@ def page_report_section(connection, ws: str, page_id: str, pdf_budget: int,
 def gather_inputs(ws: str, payload, allow_native: bool,
                   crops: list | None = None,
                   notes_seen: dict | None = None, quote_budget: int | None = None,
-                  quoted: dict | None = None) -> tuple[list[str], str, list[dict], str, list[str]]:
+                  quoted: dict | None = None,
+                  note_user: str = "") -> tuple[list[str], str, list[dict], str, list[str]]:
     """Collect the chat's context: native PDF attachments and the text
     sections for the request's pages.
 
@@ -2604,6 +2610,7 @@ def gather_inputs(ws: str, payload, allow_native: bool,
             section = page_report_section(connection, ws, page_id, 0,
                                           document_text=document_text or "",
                                           include_notes=with_notes, report=shown,
+                                          note_user=note_user,
                                           notes_seen=notes_seen,
                                           listing=getattr(payload, "agent_scope", "") != "page", tools=tools)
             if section:

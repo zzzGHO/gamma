@@ -146,6 +146,7 @@ def _references(conn) -> tuple[set[str], set[str]]:
         shown |= found
     for table, column in (("chats", "messages"), ("chat_history", "messages"),
                           ("private_chats", "messages"), ("private_chat_history", "messages"),
+                          ("private_notes", "body"), ("shared_notes", "body"),
                           ("agent_changes", "revert")):
         try:
             rows = conn.execute(f"SELECT {column} FROM {table} WHERE instr({column}, '/api/uploads/') > 0")

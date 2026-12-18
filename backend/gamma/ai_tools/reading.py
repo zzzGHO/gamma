@@ -355,6 +355,7 @@ def _run_read_page(conn, ws: str, scope: dict, args: dict):
     section = page_report_section(conn, ws, page_id, budget, offset, page,
                                   include_notes=include_notes,
                                   notes_budget=_read_cap(scope.get("read_chars")), report=report,
+                                  note_user=scope.get("actor") or "",
                                   notes_seen=notes_seen(scope), listing=scope.get("type") != "page",
                                   from_line=from_line, to_line=to_line, threads=notes_wanted and cover is None)
     if not section:
