@@ -118,9 +118,8 @@ def test_gamma_folder_export_carries_its_folders_and_labels(gx_export):
     # above it; the paper's other folder; its label
     assert trees == {"gxtop": "folders", "gxfolder": "folders", "sub": "folders", "empty": "folders",
                      "gxfolderish": "folders", "gxtag": "labels"}
-    folders = gx_export["folders"]
-    # the folder views' chats inside the exported folder, not the one outside it
-    assert buckets == {gx_export["paper"]["id"], folders["gxtop/gxfolder"], folders["gxtop/gxfolder/sub"]}
+    # Private AI chats are deliberately not part of a Gamma folder export.
+    assert buckets == set()
 
 
 def test_gamma_folder_export_merges_into_another_account(gx_export, greceiver):
@@ -147,15 +146,12 @@ def test_gamma_folder_export_merges_into_another_account(gx_export, greceiver):
     assert hl["properties"]["pdf_position"]["pageNumber"] == 1
     # The PDF came along and serves.
     assert greceiver.get(up["source_url"]).status_code == 200
-    # The paper's AI chat merged too.
-    chat = greceiver.get(f"/api/chats/{paper['id']}").json()
-    assert chat["messages"] and chat["messages"][0]["content"] == "hi"
-    history = greceiver.get("/api/chat-history", params={"bucket": paper["id"]}).json()["sessions"]
-    assert [s["preview"] for s in history] == ["earlier"]
-    for path in ("gxtop/gxfolder", "gxtop/gxfolder/sub"):
-        assert greceiver.get(f"/api/chats/{folders[path]}").json()["messages"] == _say(path)
-    assert greceiver.get(f"/api/chats/{folders['gxfolderish']}").json()["messages"] == []
-    assert d["chats_added"] == 4  # the paper's two conversations, the two folder views'
+    # Private AI chats never travel in a folder export.
+    assert greceiver.get(f"/api/chats/{paper['id']}").json()["messages"] == []
+    assert greceiver.get("/api/chat-history", params={"bucket": paper["id"]}).json()["sessions"] == []
+    for path in ("gxtop/gxfolder", "gxtop/gxfolder/sub", "gxfolderish"):
+        assert greceiver.get(f"/api/chats/{folders[path]}").json()["messages"] == []
+    assert d["chats_added"] == 0
 
     # Merge is idempotent: the same zip again adds nothing, no folder twice.
     again = _merge(greceiver, gx_export["zip"])
@@ -201,8 +197,8 @@ def test_gamma_folder_export_maps_onto_the_same_paths(gx_export):
     paper = mapped.get(f"/api/blocks/{gx_export['paper']['id']}").json()
     assert [paths[f] for f in paper["properties"]["folders"]] == [["gxtop", "gxfolder", "sub"], ["gxfolderish"]]
     assert paper["properties"]["labels"] == [my_label] and label_names(mapped) == {my_label: "GXTAG"}
-    # the exported folder's chat follows it to the folder it mapped onto
-    assert mapped.get(f"/api/chats/{mine}").json()["messages"] == _say("gxtop/gxfolder")
+    # Private chats are not exported with the folder.
+    assert mapped.get(f"/api/chats/{mine}").json()["messages"] == []
 
 
 def test_gamma_export_delete_reimport_is_near_identical(gdonor):
@@ -284,10 +280,10 @@ def test_gamma_export_delete_reimport_is_near_identical(gdonor):
             assert row[:2] == want[:2] and row[3:6] == want[3:6] and row[6] >= want[6]
         else:
             assert row == want
-    # the PDF is back byte-identical, and the chat survived the round trip
-    assert (ws_uploads_dir(workspace_of("gdonor")) / pdf_name).read_bytes() == pdf_bytes_before
-    chat = gdonor.get(f"/api/chats/{paper['id']}").json()
-    assert chat["messages"][0]["content"] == "rt chat"
+        # the PDF is back byte-identical; private chats do not travel in the zip
+        assert (ws_uploads_dir(workspace_of("gdonor")) / pdf_name).read_bytes() == pdf_bytes_before
+        chat = gdonor.get(f"/api/chats/{paper['id']}").json()
+        assert chat["messages"] == []
 
 
 def test_gamma_single_page_export(gdonor):

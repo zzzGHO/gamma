@@ -1278,7 +1278,8 @@ def test_add_to_library_of_another_workspace_carries_the_page_with_everything_on
     (mark,) = lab_owner.get(f"/api/blocks/{page}/children").json()["children"]
     assert mark["id"] == hl and mark["content"] == "my note" and mark["properties"]["quote"] == OLD_LINE
     assert _notes(lab_owner, hl) == ["a thought under it"] and _notes(lab_owner, inner) == ["LF the inner note"]
-    assert lab_owner.get(f"/api/chats/{page}").json()["messages"][0]["text"] == "LF what is this paper"
+    # Private AI chats do not travel with a page carried to another workspace.
+    assert lab_owner.get(f"/api/chats/{page}").json()["messages"] == []
     # gone from where it was opened, to Recently deleted with the page inside it, and its file is no page's here
     assert owner.get(f"/api/blocks/{page}").status_code == 404 and owner.get(f"/api/blocks/{inner}").status_code == 404
     trashed = {p["id"]: p for p in owner.get("/api/trash").json()["pages"]}

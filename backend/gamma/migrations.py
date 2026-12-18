@@ -66,7 +66,8 @@ from pathlib import Path
 from . import backups, bibtex, bibtex_keys, bibtex_parse, config, meta_fields, names, version
 from .blocks_store import FOLDERS, folder_by_path
 from .colors import normalize_color
-from .db import (BUSY_TIMEOUT_S, READING_SCHEMA, SCHEMA_VERSION, USERS_SCHEMA, WORKSPACE_PREFS_SCHEMA, WS_VERSION_BASE,
+from .db import (BUSY_TIMEOUT_S, PRIVATE_CHATS_SCHEMA, READING_SCHEMA, SCHEMA_VERSION, USERS_SCHEMA,
+                 WORKSPACE_PREFS_SCHEMA, WS_VERSION_BASE,
                  connect_pages_db, connect_users_db, new_account_id, page_now, register_functions, safe_ws_id,
                  users_db_version,
                  workspace_ids, workspace_version, ws_dir)
@@ -2750,6 +2751,23 @@ def _v72_zotero_names(pages: sqlite3.Connection) -> None:
         pages.executemany("UPDATE sync_conflicts SET base = ? WHERE id = ?", kept)
 
 
+def _v76_private_chats(conn):
+    """No global rows change: private chat tables live in each pages.db."""
+    return None
+
+
+def _v76_private_chats_workspace(ws, pages, data):
+    """Add the per-account Gamma AI chat tables without touching old chats.
+
+    The tables are also in PAGES_SCHEMA, so a fresh workspace gets them when
+    it opens; this step gives an existing pages.db the same shape and stamps
+    the workspace version.  Existing `chats` / `chat_history` rows stay as
+    legacy shared chats and are never rewritten by the migration.
+    """
+    for statement in PRIVATE_CHATS_SCHEMA:
+        pages.execute(statement)
+
+
 STEPS = [
     (20, "guest_accounts", _v20_guest_accounts),
     (21, "folder_shares", _v21_folder_shares),
@@ -2787,6 +2805,7 @@ STEPS = [
     (70, "integration_deletes", _v70_integration_deletes),
     (71, "ai_models", _v71_ai_models),
     (75, "file_modes", _v75_file_modes),
+    (76, "private_chats", _v76_private_chats),
 ]
 
 # The workspace parts of the steps from version 34 on: (version, name,
@@ -2818,6 +2837,7 @@ WORKSPACE_STEPS = [
     (73, "agent_changes", _v73_agent_changes),
     (74, "review_mode", _v74_review_mode),
     (75, "file_modes", _v75_file_modes_workspace),
+    (76, "private_chats", _v76_private_chats_workspace),
 ]
 
 # The workspace steps that only add a column SQLite derives from the rows
@@ -2829,4 +2849,4 @@ DERIVED_STEPS = {47, 48, 53}
 # in step with another (comments, the Inbox's rows, the Sends of before step 65, a computer
 # agent's conversations): a mirror never sends them, so two copies on either
 # side of one still agree.
-LOCAL_STEPS = {54, 58, 59, 60, 62, 63, 64, 65, 66, 68, 69, 73, 74, 75}
+LOCAL_STEPS = {54, 58, 59, 60, 62, 63, 64, 65, 66, 68, 69, 73, 74, 75, 76}

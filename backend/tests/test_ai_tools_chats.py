@@ -2,9 +2,25 @@
 buckets) read back as a transcript — the current conversation, the index of
 earlier ones and their ids, windows through a long one, and the scope rules."""
 
+import pytest
+
 from gamma.ai_tools.registry import run_agent_tool
 
-from ai_fixtures import folder, org  # noqa: F401  (org is a fixture)
+from ai_fixtures import folder as _folder, org  # noqa: F401  (org is a fixture)
+
+
+_ACTOR = ""
+
+
+def folder(folder_id=""):
+    """The test scopes need the account actor that read_chats now scopes to."""
+    return {**_folder(folder_id), "actor": _ACTOR}
+
+
+@pytest.fixture(autouse=True)
+def _with_actor(org):
+    global _ACTOR
+    _ACTOR = org[1]["user_id"]
 
 CONVERSATION = [
     {"role": "user", "text": "What does it measure?", "pdfs": ["paper.pdf"],
@@ -49,7 +65,8 @@ def test_read_chats_returns_the_page_conversation_and_its_history(org):
     assert "an earlier conversation" in text and "[2] AI: The setup is a 3D cavity." in text
     assert "Earlier conversations" not in text
     # In a paper chat the page is the default.
-    text, _ = run_agent_tool(ids["ws"], {"type": "page", "page_id": ids["a"]}, "read_chats", {})
+    text, _ = run_agent_tool(ids["ws"], {"type": "page", "page_id": ids["a"], "actor": ids["user_id"]},
+                             "read_chats", {})
     assert "“Measurements”" in text
 
 
@@ -96,8 +113,10 @@ def test_read_chats_respects_the_scope(org):
     c, ids = org
     _save(c, ids["note"], [{"role": "user", "text": "private to the loose note"}])
     for scope, args in [(folder(ids["readout"]), {"page_id": ids["note"]}),               # page outside the folder
-                        ({"type": "page", "page_id": ids["a"]}, {"page_id": ids["note"]}),
-                        ({"type": "page", "page_id": ids["a"]}, {"folder": "readout"})]:
+                        ({"type": "page", "page_id": ids["a"], "actor": ids["user_id"]},
+                         {"page_id": ids["note"]}),
+                        ({"type": "page", "page_id": ids["a"], "actor": ids["user_id"]},
+                         {"folder": "readout"})]:
         text, action = run_agent_tool(ids["ws"], scope, "read_chats", args)
         assert action["error"] and "scope" in text and "private" not in text
     # A chat_id only reads inside the bucket it belongs to.

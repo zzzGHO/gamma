@@ -144,7 +144,9 @@ def _references(conn) -> tuple[set[str], set[str]]:
         found = {n.lower() for n in _kept_pdf(base)}
         names |= found
         shown |= found
-    for table, column in (("chats", "messages"), ("chat_history", "messages"), ("agent_changes", "revert")):
+    for table, column in (("chats", "messages"), ("chat_history", "messages"),
+                          ("private_chats", "messages"), ("private_chat_history", "messages"),
+                          ("agent_changes", "revert")):
         try:
             rows = conn.execute(f"SELECT {column} FROM {table} WHERE instr({column}, '/api/uploads/') > 0")
         except sqlite3.OperationalError:  # a database from before the table existed

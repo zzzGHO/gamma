@@ -69,23 +69,27 @@ def _agent_chat(c, monkeypatch, page_id):
 
 # --- viewers and read-scope tokens never write --------------------------------
 
-def test_a_viewer_reads_chats_but_never_changes_them(lab):
+def test_a_viewer_has_only_their_own_private_chat(lab):
     _, clients, page_id = lab
     owner, viewer = clients["owner"], clients["viewer"]
     assert owner.put(f"/api/chats/{page_id}", json={"messages": [{"role": "user", "text": "kept"}]}).status_code == 200
     entry = owner.post("/api/chat-history/archive", json={
         "bucket": page_id, "messages": [{"role": "user", "text": "owner's archived conversation"}]}).json()["id"]
-    assert viewer.get(f"/api/chats/{page_id}").status_code == 200
-    assert viewer.get("/api/chat-history", params={"bucket": page_id}).status_code == 200
+    # The viewer gets their own empty private chat, not the owner's.
+    assert viewer.get(f"/api/chats/{page_id}").json()["messages"] == []
+    assert viewer.get("/api/chat-history", params={"bucket": page_id}).json()["sessions"] == []
+    # A viewer may save and archive their own private chat; the owner's
+    # conversation and its history are not reachable by id.
+    assert viewer.put(f"/api/chats/{page_id}", json={"messages": [{"role": "user", "text": "viewer"}]}).status_code == 200
+    assert viewer.post("/api/chat-history/archive",
+                       json={"bucket": page_id, "messages": [{"role": "user", "text": "viewer old"}]}).status_code == 200
     for method, path, body in (
-        ("PUT", f"/api/chats/{page_id}", {"messages": []}),
-        ("DELETE", f"/api/chats/{page_id}", None),
-        ("POST", "/api/chat-history/archive", {"bucket": page_id, "messages": []}),
         ("POST", f"/api/chat-history/{entry}/open", {"bucket": page_id}),
         ("PUT", f"/api/chat-history/{entry}", {"title": "mine now"}),
         ("DELETE", f"/api/chat-history/{entry}", None),
     ):
-        assert viewer.request(method, path, json=body).status_code == 403, (method, path)
+        assert viewer.request(method, path, json=body).status_code == 404, (method, path)
+    assert viewer.delete(f"/api/chats/{page_id}").status_code == 200
     sessions_ = owner.get("/api/chat-history", params={"bucket": page_id}).json()["sessions"]
     assert [s["id"] for s in sessions_] == [entry]
     # An editor writes them.

@@ -549,15 +549,18 @@ def _chat_entry(n: int, message) -> str:
 
 
 def _run_read_chats(conn, ws: str, scope: dict, args: dict):
-    """The AI chat kept with a page or folder (gamma/routers/chats.py): its
-    current conversation — or the earlier one `chat_id` names — as a
-    transcript windowed by whole messages within the read budget, plus the
-    index of the bucket's earlier conversations."""
+    """The requesting account's own AI chat kept with a page or folder
+    (gamma/routers/chats.py): its current conversation — or the earlier one
+    `chat_id` names — as a transcript windowed by whole messages within the
+    read budget, plus the index of that account's earlier conversations."""
     from ..routers.chats import derive_title  # local: keep gamma.* free of the routers package
 
     target, error = _chat_bucket(conn, scope, args)
     if error:
         return error, None
+    user_id = str(scope.get("actor") or "")
+    if not user_id:
+        return "error: reading a private AI chat needs a signed-in account", None
     chat_id = str(args.get("chat_id") or "current").strip()
     current = chat_id == "current"
     try:
@@ -565,14 +568,16 @@ def _run_read_chats(conn, ws: str, scope: dict, args: dict):
     except (TypeError, ValueError):
         start = 1
     if current:
-        row = conn.execute("SELECT title, messages, updated_at FROM chats WHERE bucket = ?",
-                           (target["bucket"],)).fetchone()
+        row = conn.execute(
+            "SELECT title, messages, updated_at FROM private_chats WHERE bucket = ? AND user_id = ?",
+            (target["bucket"], user_id)).fetchone()
         history = conn.execute(
-            "SELECT id, title, messages, updated_at FROM chat_history WHERE bucket = ? "
-            "ORDER BY updated_at DESC LIMIT ?", (target["bucket"], _LIST_CAP + 1)).fetchall()
+            "SELECT id, title, messages, updated_at FROM private_chat_history WHERE bucket = ? AND user_id = ? "
+            "ORDER BY updated_at DESC LIMIT ?", (target["bucket"], user_id, _LIST_CAP + 1)).fetchall()
     else:
-        row = conn.execute("SELECT title, messages, updated_at FROM chat_history "
-                           "WHERE id = ? AND bucket = ?", (chat_id, target["bucket"])).fetchone()
+        row = conn.execute(
+            "SELECT title, messages, updated_at FROM private_chat_history "
+            "WHERE id = ? AND bucket = ? AND user_id = ?", (chat_id, target["bucket"], user_id)).fetchone()
         history = []
         if not row:
             return (f"error: no conversation {chat_id} in the AI chat of {target['label']} — "

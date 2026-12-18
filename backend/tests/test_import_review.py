@@ -497,7 +497,8 @@ def test_gamma_selection_keeps_page_dependencies_and_excludes_other_pages(accoun
     assert "chosen-tag" in label_names(receiver).values() and "other-tag" not in label_names(receiver).values()
     filed = receiver.get(f"/api/blocks/{a['id']}").json()["properties"]["folders"]
     assert [folder_names(receiver)[f] for f in filed] == [["Research", "Chosen"]]
-    assert data["pages_added"] == 1 and data["chats_added"] == 1
+    # Private AI chats never travel in the Gamma export.
+    assert data["pages_added"] == 1 and data["chats_added"] == 0
     assert any("unselected" in w["reason"] for w in data["warnings"])
     assert receiver.get(f"/api/blocks/{child['id']}").status_code == 200
     assert receiver.get(f"/api/blocks/{b['id']}").status_code == 404

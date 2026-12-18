@@ -475,6 +475,8 @@ def test_a_chats_pictures_count_as_references(org, monkeypatch):
         assert name.lower() in upload_gc.referenced(conn)
         conn.execute("DELETE FROM chat_history")
         conn.execute("DELETE FROM chats")
+        conn.execute("DELETE FROM private_chat_history")
+        conn.execute("DELETE FROM private_chats")
         conn.commit()
     out = upload_gc.reconcile(ids["ws"])
     assert name in out["recorded"]

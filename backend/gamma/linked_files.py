@@ -108,7 +108,9 @@ _IDLE = ("SELECT p.id FROM unified_blocks p WHERE p.parent_page = ? AND p.parent
          "AND NOT EXISTS (SELECT 1 FROM unified_blocks s WHERE s.parent_page = p.id) "
          "AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.page_id = p.id) "
          "AND NOT EXISTS (SELECT 1 FROM chats t WHERE t.bucket = p.id) "
-         "AND NOT EXISTS (SELECT 1 FROM chat_history h WHERE h.bucket = p.id)")
+         "AND NOT EXISTS (SELECT 1 FROM chat_history h WHERE h.bucket = p.id) "
+         "AND NOT EXISTS (SELECT 1 FROM private_chats t WHERE t.bucket = p.id) "
+         "AND NOT EXISTS (SELECT 1 FROM private_chat_history h WHERE h.bucket = p.id)")
 
 
 def hash_any(path) -> tuple[str, int, int, str, bytes]:
