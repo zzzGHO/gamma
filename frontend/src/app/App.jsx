@@ -4620,6 +4620,11 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
 
 
   const [notesVisible, setNotesVisible] = useState(true);
+  // The new page-notes list replaces the old block-note editor at the top of
+  // the page.  Keep the existing blocks (highlights, annotations) one click
+  // away instead of showing their input area under every page.
+  const [showLegacyNotes, setShowLegacyNotes] = useState(false);
+  useEffect(() => { setShowLegacyNotes(false); }, [focusedBlockId]);
   // A closed window forgets its fold: shown again, from wherever, it comes
   // back whole rather than as a bare header bar.
   useEffect(() => {
@@ -12020,6 +12025,14 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
             {!homeMode && focusedBlockId ? (
               <PageNotesPanel pageId={focusedBlockId} canWrite={canWriteNotes} readOnly={shareMode} />
             ) : null}
+            {!homeMode && focusedBlockId ? (
+              <button type="button" className="pageNotesLegacyToggle"
+                onClick={() => setShowLegacyNotes((v) => !v)}>
+                {showLegacyNotes
+                  ? t("Hide page notes and highlights")
+                  : t("Show page notes and highlights")}
+              </button>
+            ) : null}
             {homeMode ? (
               <div className="homeListBar" data-guide="home.listing">
                 <span className={`homeListLabel ${labelFilter || folderFilter ? "" : "homeListRoot"}`}>{labelFilter === NO_LABEL ? t("Unlabelled") : labelFilter ? t("Labelled") : folderFilter ? t("Contents") : t("Library")}</span>
@@ -12434,7 +12447,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                     </button>
                   ) : null}
                 </>
-            ) : (
+            ) : showLegacyNotes ? (
               // A page with no notes yet has the same tree (empty), which
               // draws what an agent is adding at its top level: the note it
               // is writing, the notes it asks to add.
@@ -12900,7 +12913,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                   </>
                 );
               })()
-            )}
+            ) : null}
           </div>
 
         </div>
