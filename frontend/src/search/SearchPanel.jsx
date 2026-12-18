@@ -415,6 +415,7 @@ export default function SearchPanel({
 
   function openNoteHit(r) {
     onOpenChange(false);
+    if (r.source === "page_notes") { openBlock(r.page_id); return; }
     if (r.page_root_id && r.page_root_id !== r.id) openBlock(r.page_root_id, { block: r.id });
     else openBlock(r.id);
   }
@@ -523,7 +524,8 @@ export default function SearchPanel({
   const kindBadge = (r) => (
     r.kind === "highlight" ? <span className="searchKindBadge">{t("highlight")}</span>
       : r.kind === "link" ? <span className="searchKindBadge">{t("link")}</span>
-      : r.kind === "picture" ? <span className="searchKindBadge">{t("picture")}</span> : null
+      : r.kind === "picture" ? <span className="searchKindBadge">{t("picture")}</span>
+      : r.source === "page_notes" ? <span className="searchKindBadge">{t("note")}</span> : null
   );
   const noteRow = (r) => {
     const pageId = r.page_root_id || r.id;

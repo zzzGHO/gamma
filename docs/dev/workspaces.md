@@ -729,6 +729,10 @@ app are [synced_vaults.md](synced_vaults.md).
 - AI chats are private per account and page/folder; two members asking at
   once are separate conversations. There is no shared-chat mode in this
   fork ([chat_history.md](chat_history.md)).
+- Page notes can hold several account-private notes per page; a note may be
+  shared with the workspace, shown with its author, and optionally opened to
+  other members' edits. Private notes are excluded from workspace backups
+  ([page_notes.md](page_notes.md)).
 - The account directory is visible to every signed-in non-guest account.
 - Pages cross between workspaces as copies ("Copies between workspaces"):
   there is no move, and a selection's copy stops at 10,000 pages

@@ -52,6 +52,7 @@ from .routers import (
     metadata,
     mirrors,
     notices,
+    notes,
     ocr as ocr_router,
     page_reading as page_reading_router,
     page_text,
@@ -410,6 +411,7 @@ def create_app() -> FastAPI:
     app.include_router(ai_handoffs.router)
     app.include_router(chats.router)
     app.include_router(chats.history_router)
+    app.include_router(notes.router)
     app.include_router(skills_router.router)
     app.include_router(prefs.router)
     app.include_router(notices.router)

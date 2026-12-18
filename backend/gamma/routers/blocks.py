@@ -12,7 +12,7 @@ from fractional_indexing import generate_key_between
 from pydantic import BaseModel
 
 from ..auth import (DISK_CLIENT, actor_of, link_ratelimit, person_of, require_ws, require_ws_writer, resolve_ws,
-                    share_scope, share_via, writer_client)
+                    share_scope, share_via, signed_in, writer_client)
 from ..blocks_store import (
     BLOCK_COLUMNS,
     FOLDERS,
@@ -49,7 +49,7 @@ from ..blocks_store import (
     valid_block_id,
     write_lock,
 )
-from .. import authorship, cloud_auth, comments, file_changes, ocr_auto, page_reading, storage, trash, upload_gc
+from .. import authorship, cloud_auth, comments, file_changes, ocr_auto, page_notes, page_reading, storage, trash, upload_gc
 from ..db import connect_pages_db, page_now
 from ..ink import upload_name
 from ..documents.model import document_props, file_hash, page_document
@@ -240,7 +240,7 @@ def _notes_search(conn, reach: set | None, q: str, limit: int, case: bool, whole
 
 
 def _blocks_answer(conn, rows, reach: set | None, limit: int | None, partial: bool = False,
-                   next_cursor: str | None = None):
+                   next_cursor: str | None = None, page_note_hits: list[dict] | None = None):
     """/block-search's answer for ``rows`` (``(id, content, kind)``): each
     block with its page's title and ancestors, those out of ``reach``
     dropped, at most ``limit``; ``partial`` and ``next`` when set."""
@@ -254,6 +254,8 @@ def _blocks_answer(conn, rows, reach: set | None, limit: int | None, partial: bo
     if next_cursor:
         tail["next"] = next_cursor
     if not rows:
+        if page_note_hits:
+            return OrjsonResponse({"blocks": page_note_hits[:limit] if limit is not None else page_note_hits, **tail})
         return {"blocks": [], **tail}
     ancestors_by_id, page_root_by_id = ancestor_chains(conn, [r[0] for r in rows])
     results = []
@@ -268,7 +270,32 @@ def _blocks_answer(conn, rows, reach: set | None, limit: int | None, partial: bo
             block["page_root_id"] = block_id
             block["page_title"] = content
         results.append(block)
+    if page_note_hits:
+        results += page_note_hits[:limit] if limit is not None else page_note_hits
     return OrjsonResponse({"blocks": results, **tail})
+
+
+def _page_note_answers(conn, q: str, user_id: str, limit: int,
+                       pages: set[str] | None = None, kinds: list[str] | None = None) -> list[dict]:
+    """The account's private and the workspace's shared page notes.
+
+    Block search is used by the Ctrl+F panel and the [[ref]] picker; a page
+    note is not a block, but the same hits can be listed there (opening one
+    lands on its page).  Share links and unauthenticated readers get none.
+    """
+    if not q or not user_id or (kinds and "note" not in kinds):
+        return []
+    hits = page_notes.search(conn, q, user_id, limit, pages)
+    if not hits:
+        return []
+    ids = sorted({h["page_id"] for h in hits})
+    placeholders = ",".join("?" * len(ids))
+    titles = dict(conn.execute(f"SELECT id, content FROM unified_blocks WHERE id IN ({placeholders})", ids).fetchall())
+    return [{
+        "id": h["note_id"], "content": f'{h["title"]}\n{h["snippet"]}', "kind": "note",
+        "source": "page_notes", "note_source": h["kind"], "page_id": h["page_id"],
+        "page_root_id": h["page_id"], "page_title": titles.get(h["page_id"], ""),
+    } for h in hits]
 
 
 @router.get("/block-search")
@@ -320,7 +347,9 @@ def block_search(request: Request, q: str = "", ids: str = "", limit: int = 10,
         found = _notes_search(conn, reach, q, limit, bool(case), bool(whole), after, pages)
         if isinstance(found, dict):
             return found
-        return _blocks_answer(conn, found[0], reach, limit, found[1], found[2])
+        note_hits = [] if share is not None else _page_note_answers(
+            conn, q, signed_in(request), limit, pages)
+        return _blocks_answer(conn, found[0], reach, limit, found[1], found[2], note_hits)
 
 
 @router.post("/block-search")
@@ -348,7 +377,9 @@ def block_search_post(payload: NotesSearch, request: Request):
                               payload.kinds)
         if isinstance(found, dict):
             return found
-        return _blocks_answer(conn, found[0], reach, payload.limit, found[1], found[2])
+        note_hits = [] if share is not None else _page_note_answers(
+            conn, payload.q, signed_in(request), payload.limit, pages, payload.kinds)
+        return _blocks_answer(conn, found[0], reach, payload.limit, found[1], found[2], note_hits)
 
 
 # Route order matters: static-prefix routes must come before /{block_id}

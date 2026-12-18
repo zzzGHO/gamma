@@ -68,6 +68,7 @@ import { editingModes } from "../editor/editingModes.js";
 import { MentionClock, MentionContext } from "../editor/MentionMenu";
 import { REF_RE, refIdsOf, refLabelOf, refLabelsByBlock } from "../editor/refLabels.js";
 import { BacklinksPanel } from "../editor/BacklinksPanel";
+import { PageNotesPanel } from "../editor/PageNotesPanel";
 import { SubPagesPanel } from "../editor/SubPagesPanel";
 import { PageCrumbs } from "../editor/PageCrumbs";
 import { PageTitle } from "../editor/PageTitle";
@@ -785,6 +786,7 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   // workspace being deleted has no saved chat.
   const canWriteWorkspace = !shareMode && actingRole(workspace) !== "viewer";
   const canSaveChat = !shareMode && !!workspace && !workspace.deleting;
+  const canWriteNotes = !shareMode && !!workspace && !workspace.deleting;
   const chatSession = useMemo(() => createChatSession((key, messages, updatedAt) => {
     if (getExpectedUser() !== authUser?.user || getCurrentWorkspace() !== wsId) {
       throw new Error("The account or workspace changed.");
@@ -12014,6 +12016,9 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                       ) : null}
                     </div>
               </div>
+            ) : null}
+            {!homeMode && focusedBlockId ? (
+              <PageNotesPanel pageId={focusedBlockId} canWrite={canWriteNotes} readOnly={shareMode} />
             ) : null}
             {homeMode ? (
               <div className="homeListBar" data-guide="home.listing">

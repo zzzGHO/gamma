@@ -23,8 +23,8 @@ hits are built in one place, gamma/search/hits.py."""
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from .. import block_index
-from ..auth import require_ws
+from .. import block_index, page_notes
+from ..auth import require_ws, signed_in
 from ..block_index import fts_query
 from ..blocks_store import MAX_SEARCH_PAGES, pages_in_scope, root_pages, write_lock
 from ..db import connect_data_db, connect_pages_db
@@ -102,6 +102,7 @@ def library_search(request: Request, q: str = "", limit: int = 20, scope: str = 
     documents the background extractor hasn't reached (the notes index is
     never behind)."""
     ws = require_ws(request)
+    user_id = signed_in(request)
     q = (q or "").strip()
     limit = max(1, min(int(limit or 20), 100))
     if not q:
@@ -113,6 +114,7 @@ def library_search(request: Request, q: str = "", limit: int = 20, scope: str = 
         results = [{"source": "notes", "block_id": block_id, "page_id": page_id,
                     "title": found[page_id]["title"], "snippet": snippet}
                    for block_id, page_id, snippet in block_index.search_blocks(conn, match, limit, found)]
+        results += page_notes.search(conn, q, user_id, limit, set(found))
         docs, pages, titles = hits.docs_of(found)
         if docs:
             with connect_data_db(ws) as data:

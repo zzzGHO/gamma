@@ -1865,7 +1865,7 @@ def _chat_prompt(ws: str, payload, scope: dict, tools, allow_native: bool, drop:
     quoted = {"budget": quote_budget}
     pdf_b64s, context, coverage, message_context, document_pdfs = _gather_inputs(
         ws, payload, allow_native, crops=crops if pictures_ok else None, notes_seen=scope.get("read_texts"),
-        quote_budget=quote_budget, quoted=quoted)
+        quote_budget=quote_budget, quoted=quoted, note_user=scope.get("actor") or "")
     # The tools and the agent prompt know what the context already holds
     # (read_page never repeats it; the prompt names the pages to read).
     scope["coverage"] = coverage

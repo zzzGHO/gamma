@@ -78,6 +78,7 @@ FORMAT = "gamma-backup-1"
 # backup: agent_changes, the notes and files it set to Reading:
 # page_reading and file_reading): empty in every zip, never replaced by a restore.
 PRIVATE_TABLES = ("workspace_prefs", "page_follows", "private_chats", "private_chat_history",
+                  "private_notes",
                   "computer_chats", "computer_chat_runs", "agent_changes",
                   "page_reading", "file_reading")
 SCRUB_CHUNK = 64 << 20             # bytes of zeros per row when a copy's free pages are overwritten
