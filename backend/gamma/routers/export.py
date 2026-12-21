@@ -2029,9 +2029,13 @@ def _translation_bounds(translations: list[ExportTranslation]) -> None:
             f"and as many parts, {TRANSLATION_CHARS_MAX} characters, and formulas over twenty pages"))
 
 
+MAX_SELECTED_EXPORT = 1000
+
+
 class ExportJob(BaseModel):
     page_id: str = ""   # a page …
     folder: str = ""    # … or a folder id (its pages and its subfolders')
+    page_ids: list[str] = Field(default_factory=list)  # … or exact selected pages
     mode: str = "readable"
     pdf: bool = True
     highlights: bool = True
@@ -2085,8 +2089,9 @@ def _kept_translations(request: Request, ws: str, page_id: str, folder: str, job
 
 @router.post("/jobs/export")
 def start_export_job(payload: ExportJob, request: Request):
-    """A page or a folder in any export format (``mode``, as for the
-    downloads above) as a background job whose file is the download (kind
+    """A page or a folder in any export format, or an explicit list of pages
+    (``page_ids``) in ``annotated-pdf`` / ``notes-pdf``, as a background job
+    whose file is the download (kind
     ``export``, docs/dev/tasks.md). Any member of the workspace may export.
     A folder's pages are read again when the job runs, so a queued export
     holds what the folder holds then, and so are the pages inside a page
@@ -2126,11 +2131,22 @@ def start_export_job(payload: ExportJob, request: Request):
     if mode not in _BUILDERS:
         raise HTTPException(status_code=400, detail=f"unknown export mode: {mode}")
     folder, page_id = payload.folder, payload.page_id
+    page_ids = list(dict.fromkeys(str(p).strip() for p in payload.page_ids if str(p).strip()))
+    if payload.page_ids and not page_ids:
+        raise HTTPException(status_code=400, detail="page_ids is empty")
+    if len(page_ids) > MAX_SELECTED_EXPORT:
+        raise HTTPException(status_code=413, detail=f"at most {MAX_SELECTED_EXPORT} pages in one selected-pages export")
+    if page_ids and (folder or page_id):
+        raise HTTPException(status_code=400, detail="name a page, a folder, or a list of pages, not both")
+    if page_ids and mode not in ("annotated-pdf", "notes-pdf"):
+        raise HTTPException(status_code=400, detail="selected-pages export supports annotated-pdf and notes-pdf")
     # page id → the translation written into its PDF
     translations = {page_id: payload.translation} if payload.translation is not None else {}
     translations.update((t.page_id, t) for t in payload.translations)
     if scope is not None and (translations or payload.translation_of):
         raise HTTPException(status_code=400, detail="a share view's export carries no translation")
+    if page_ids and (translations or payload.translation_of):
+        raise HTTPException(status_code=400, detail="a selected-pages export carries no translation")
     if translations or payload.translation_of:
         if mode != "annotated-pdf" or (payload.translation is not None and (folder or not page_id)) \
                 or (payload.translations and not folder) or not (folder or page_id):
@@ -2157,6 +2173,7 @@ def start_export(ws: str, *, owner: str, user: str, payload: ExportJob, scope=No
     caller's to check."""
     translations = translations or {}
     mode, folder, page_id = payload.mode, payload.folder, payload.page_id
+    page_ids = list(dict.fromkeys(str(p).strip() for p in payload.page_ids if str(p).strip()))
     with connect_pages_db(ws) as conn:
         if folder:
             path = _export_folder(conn, folder, scope)
@@ -2166,8 +2183,12 @@ def start_export(ws: str, *, owner: str, user: str, payload: ExportJob, scope=No
         elif page_id:
             content = _checked_page(conn, page_id, scope)
             title, base = content.strip() or "Untitled", slugify(content, page_id)
+        elif page_ids:
+            for pid in page_ids:
+                _checked_page(conn, pid, scope)
+            title, base = "Selected pages", "selected-pages"
         else:
-            raise HTTPException(status_code=400, detail="name a page or a folder to export")
+            raise HTTPException(status_code=400, detail="name a page, a folder, or a list of pages to export")
     opts = _export_opts(payload.pdf, payload.highlights, payload.notes, folder_scope=folder or None, author=user,
                         comments=payload.comments, notes_at=payload.notes_at, share=scope)
     if translations:
@@ -2180,12 +2201,17 @@ def start_export(ws: str, *, owner: str, user: str, payload: ExportJob, scope=No
             if scope is not None:  # moved out of the shared folder meanwhile, say
                 if folder and not scope.allows_folder(conn, folder):
                     raise HTTPException(status_code=403, detail="not accessible via this share link")
-                if not folder:
+                if not folder and not page_ids:
                     assert_block_in_scope(conn, page_id, scope)
-            ids = pages_in_folder(conn, folder) if folder else _page_ids(conn, page_id, payload.sub_pages)
+            if page_ids:
+                ids = [pid for pid in page_ids
+                       if page_root_id(conn, pid) == pid and (scope is None or scope.allows_page(conn, pid))]
+            else:
+                ids = pages_in_folder(conn, folder) if folder else _page_ids(conn, page_id, payload.sub_pages)
             if not ids:
-                raise HTTPException(status_code=404, detail="the folder holds no pages any more")
-            if not folder and page_root_id(conn, page_id) is None:
+                raise HTTPException(status_code=404, detail=(
+                    "the selected pages are gone" if page_ids else "the folder holds no pages any more"))
+            if not folder and not page_ids and page_root_id(conn, page_id) is None:
                 raise HTTPException(status_code=404, detail="the page was deleted")
             builder = _run_export(conn, ws, mode, ids, base, opts, job.progress)
         name, media_type = builder.save(job.artifact_path, job.progress)
@@ -2200,7 +2226,8 @@ def start_export(ws: str, *, owner: str, user: str, payload: ExportJob, scope=No
     # one language: every paper's is the settings' (translateRecall.openKey)
     lang = next(iter(translations.values())).lang if translations else ""
     return jobs.start("export", owner=owner, ws=ws, run=run, artifact=True, title=f"Export of {title}",
-                      kept=kept, params={"page_id": page_id if not folder else "", "folder": folder, "name": title,
+                      kept=kept, params={"page_id": page_id if not folder and not page_ids else "",
+                              "page_ids": page_ids, "folder": folder, "name": title,
                               "mode": mode, "pdf": payload.pdf, "highlights": payload.highlights,
                               "notes": payload.notes, "comments": payload.comments,
                               "notes_at": payload.notes_at, "sub_pages": payload.sub_pages and not folder,

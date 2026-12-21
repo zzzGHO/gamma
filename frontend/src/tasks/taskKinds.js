@@ -39,6 +39,7 @@ export const TASK_KINDS = {
     // language) names its job: the server keeps the translation it was sent
     // with the job for as long as the job is listed.
     retry: ({ id, params }) => ["export", { page_id: params.page_id || "", folder: params.folder || "",
+      page_ids: params.page_ids || [],
       mode: params.mode, pdf: params.pdf, highlights: params.highlights, notes: params.notes, comments: params.comments,
       notes_at: params.notes_at, sub_pages: Boolean(params.sub_pages), ...(params.translation ? { translation_of: id } : {}) }],
   },

@@ -87,6 +87,37 @@ def test_one_page_as_its_annotated_pdf(user, lab):
     assert failed["state"] == "failed" and failed["error"] == "page has no PDF"
 
 
+def test_selected_pages_as_annotated_pdfs_in_one_zip(user, lab):
+    ids = [lab["top"]["id"], lab["outside"]["id"], lab["note"]["id"], lab["top"]["id"]]
+    job = _export(user, page_ids=ids, mode="annotated-pdf", highlights=True, notes=False)
+    r = _download(user, job)
+    assert job["artifact"]["name"] == "selected-pages-annotated.zip"
+    assert job["params"]["page_ids"] == list(dict.fromkeys(ids))
+    names = sorted(zipfile.ZipFile(io.BytesIO(r.content)).namelist())
+    assert names == ["Outside paper.pdf", "Top paper.pdf"]
+    assert job["result"]["pages"] == 2
+    assert [(p["title"], p["reason"]) for p in job["result"]["skipped"]] == [("Just notes", "page has no PDF")]
+
+
+def test_selected_pages_notes_as_one_pdf(user, lab):
+    job = _export(user, page_ids=[lab["note"]["id"], lab["top"]["id"]], mode="notes-pdf")
+    r = _download(user, job)
+    assert job["artifact"]["name"] == "selected-pages-notes.pdf"
+    assert r.content.startswith(b"%PDF")
+    assert job["result"]["pages"] == 2
+
+
+def test_selected_pages_refuse_ambiguous_or_non_pdf_requests(user, lab):
+    top = lab["top"]["id"]
+    assert user.post("/api/jobs/export", json={"page_ids": [top], "page_id": top}).status_code == 400
+    assert user.post("/api/jobs/export", json={"page_ids": [top], "folder": lab["folder"]}).status_code == 400
+    assert user.post("/api/jobs/export", json={"page_ids": [top], "mode": "readable"}).status_code == 400
+    assert user.post("/api/jobs/export", json={"page_ids": ["", "  "]}).status_code == 400
+    assert user.post("/api/jobs/export", json={"page_ids": ["nope"], "mode": "annotated-pdf"}).status_code == 404
+    assert user.post("/api/jobs/export", json={"page_ids": [top], "mode": "annotated-pdf",
+                                                "translation_of": "old"}).status_code == 400
+
+
 def test_an_annotated_pdf_job_takes_the_notes_place_and_the_comments(user, lab):
     """The dialog's notes placement and Comments switch reach the export:
     a thread on the highlight is a card beside the page, the note a card on

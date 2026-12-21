@@ -3665,7 +3665,8 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
   const [exportJobId, setExportJobId] = useState(null);
   // Starting, reopening and retrying jobs, and what to say when one ends
   // (tasks/useAppJobs.js); `tasks` above calls its onJobFinished.
-  const { startWorkspaceExport, runBackupImport, copyPages, runExport, exportStarting, closeExport, leaveExportJob, openTask, stopTask,
+  const { startWorkspaceExport, runBackupImport, copyPages, runExport, runBatchExport, exportStarting, closeExport,
+    leaveExportJob, openTask, stopTask,
     retryTask, onJobFinished } = useAppJobs({
     tasks, postPill, setStatus, setOpenPopover, setSettingsOpen,
     exportOpen, setExportOpen, exportJobId, setExportJobId, exportFolder, setExportFolder, importReview, setImportReview,
@@ -15644,6 +15645,20 @@ function LibraryApp({ publicPage = null, initialServerConfig = null }) {
                   !many && (
                     <MenuItem key="export" icon={ExportIcon} title={t("Download this page — the PDF with highlights and notes, Markdown, a Logseq graph, a Zotero library, or a Gamma export")}
                       onClick={() => openPageThen(homeMenu.id, "export", homeMenu.panel)}>{t("Export…")}</MenuItem>
+                  ),
+                  many && (
+                    <SubMenuItem key="batchpdf" id="batchpdf" icon={ExportIcon}
+                      label={tn("Export {n} page as PDF", "Export {n} pages as PDF", ids.length)}
+                      title={t("Download the selected papers as a zip of annotated PDFs, or all their notes as one PDF")}>
+                      <MenuItem key="batch-annotated" icon={ExportIcon}
+                        onClick={() => { close(); runBatchExport(ids, "annotated-pdf", exportOpts); }}>
+                        {t("Annotated PDFs")}
+                      </MenuItem>
+                      <MenuItem key="batch-notes" icon={ExportIcon}
+                        onClick={() => { close(); runBatchExport(ids, "notes-pdf", exportOpts); }}>
+                        {t("Notes as PDF")}
+                      </MenuItem>
+                    </SubMenuItem>
                   ),
                   !many && (
                     <MenuItem key="props" icon={BracesIcon} onPointerEnter={BlockProperties.preload}
