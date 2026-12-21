@@ -215,19 +215,22 @@ function ExportJobStep({ job, folder, folderName, pageId, subPages, shareView, f
   const result = full?.id === job.id ? full.result : null;
   const format = exportFormatOf(job.params?.mode);
   const params = job.params || {};
+  const batch = Array.isArray(params.page_ids) ? params.page_ids.length : 0;
   // The formats with a step of their own had one, and so had every format
   // for a page with pages inside it (its "Include pages inside" switch):
   // the job's says whether it was on, and one left off is known only while
   // the job's page is still the one open (`pageId`, `subPages`).
   const reviewed = hasReviewStep(format) || Boolean(params.sub_pages)
     || (params.page_id === pageId && offersSubPages({ folder, subPages }));
-  const total = reviewed ? 3 : 2;
+  const total = batch ? 1 : reviewed ? 3 : 2;
   // Started again from its params, or for one that wrote the translation the
   // viewer showed, from the setup, which reads the viewer afresh, while its
   // page is open (exportAgain).
   const again = exportAgain(job, pageId);
-  return <SubDialog title={folder ? t("Export “{folder}”", { folder: folderName }) : t("Export")} onClose={onClose} className="transferModal" help="import-export">
-    <nav className="transferProgress" aria-label={t("Step {step} of {total}", { step: total, total })}>
+  return <SubDialog title={batch ? tn("Export {n} page", "Export {n} pages", batch)
+    : folder ? t("Export “{folder}”", { folder: folderName }) : t("Export")} onClose={onClose}
+    className="transferModal" help="import-export">
+    {batch ? null : <nav className="transferProgress" aria-label={t("Step {step} of {total}", { step: total, total })}>
       {/* Walking back is allowed even once the file is ready: the export is
           done (or goes on in the tray) and picking another format is a
           normal second thought. */}
@@ -238,7 +241,7 @@ function ExportJobStep({ job, folder, folderName, pageId, subPages, shareView, f
         <span aria-hidden="true">/</span>
       </> : null}
       <span aria-current="step">{total}. {t("Export")}</span>
-    </nav>
+    </nav>}
     <div className="transferStep">
       <h2 ref={head} tabIndex={-1}>{t(EXPORT_HEADINGS[job.state] || EXPORT_HEADINGS.running)}</h2>
       <p className="reportModalHint">{taskTitle(job)}</p>

@@ -111,9 +111,12 @@ export function exportFormatOf(mode) {
 // folder, in the server's terms (routers/export.py ExportJob). A page's
 // says whether the pages inside it come along (`sub_pages`); a folder's
 // always bring them. A bibliography's mode is its file's.
-export function exportJobBody(payload, { pageId = "", folder = "" } = {}) {
+export function exportJobBody(payload, { pageId = "", folder = "", pageIds = [] } = {}) {
   const format = exportFormatOf(payload.format);
-  const body = { ...(folder ? { folder } : { page_id: pageId, sub_pages: Boolean(payload.subPages) }),
+  const scope = pageIds.length
+    ? { page_ids: pageIds }
+    : folder ? { folder } : { page_id: pageId, sub_pages: Boolean(payload.subPages) };
+  const body = { ...scope,
     mode: (format?.id === "bibliography" ? bibliographyMode(payload.bibFormat) : format?.mode) || "readable",
     pdf: Boolean(payload.bundle), highlights: Boolean(payload.highlights), notes: Boolean(payload.notes) };
   // The annotated PDF's own options go with it alone.

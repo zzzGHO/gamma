@@ -159,6 +159,39 @@ export function useAppJobs({
       setExportStarting(false);
     }
   }
+  // A multi-selection: each selected page's annotated PDF (or all their notes
+  // as one PDF), read again when the job runs like a folder's export. The
+  // dialog follows the job; an export left open in Background tasks can be
+  // retried because the job params keep the page ids.
+  async function runBatchExport(ids, mode, opts = {}) {
+    if (!ids?.length) {
+      setStatus(t("Select pages to export."));
+      return;
+    }
+    if (exportStartingRef.current) return;
+    exportStartingRef.current = true;
+    setExportStarting(true);
+    try {
+      const body = exportJobBody({
+        format: mode === "notes-pdf" ? "notespdf" : "pdf",
+        highlights: opts.highlights !== false,
+        notes: opts.notes !== false,
+        comments: Boolean(opts.comments),
+        notesAt: opts.notesAt === "page" ? "page" : "beside",
+        bundle: false,
+        subPages: false,
+      }, { pageIds: ids });
+      const job = await tasks.start("export", body, { download: "auto", dialog: "export" });
+      setExportFolder(null);
+      setExportJobId(job.id);
+      setExportOpen(true);
+    } catch (err) {
+      setStatus(t("Export failed: {message}", { message: err.message }));
+    } finally {
+      exportStartingRef.current = false;
+      setExportStarting(false);
+    }
+  }
   // Closing the export dialog leaves its job first (leaveExportJob), or the
   // one being started.
   function closeExport() {
@@ -443,6 +476,7 @@ export function useAppJobs({
     }
   }
 
-  return { startWorkspaceExport, runBackupImport, copyPages, runExport, exportStarting, closeExport, leaveExportJob, openTask, stopTask,
+  return { startWorkspaceExport, runBackupImport, copyPages, runExport, runBatchExport, exportStarting, closeExport,
+    leaveExportJob, openTask, stopTask,
     retryTask, onJobFinished };
 }
