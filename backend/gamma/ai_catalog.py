@@ -324,10 +324,27 @@ def _catalog_window(model: str, conf: dict) -> int:
     return _catalog_value(model, conf, "window", lambda n: n) or 0
 
 
+def _configured_limit(conf: dict, model: str, key: str) -> int:
+    """A per-model override saved on the connection, or 0 when none."""
+    limits = conf.get("model_limits") if isinstance(conf.get("model_limits"), dict) else {}
+    row = limits.get(model) if isinstance(limits, dict) else None
+    value = row.get(key) if isinstance(row, dict) else None
+    if isinstance(value, bool):
+        return 0
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        return 0
+    return value if value > 0 else 0
+
+
 def context_window(provider_id: str, conf: dict, model: str) -> tuple:
     """``(window, source)`` for one of the entry's models: source
     ``"provider"`` (its own listing) or ``"models.dev"``; ``(0, "")`` when
     neither knows the model — callers show nothing rather than a guess."""
+    n = _configured_limit(conf, model, "context_window")
+    if n:
+        return n, "configured"
     n = _listed_windows(provider_id, conf).get(model)
     if n:
         return n, "provider"
@@ -361,7 +378,8 @@ def image_input(provider_id: str, conf: dict, model: str) -> tuple:
 
 def output_limit(conf: dict, model: str) -> int:
     """The longest reply the model may write per models.dev, 0 when unknown."""
-    return _catalog_value(model, conf, "output", lambda n: n) or 0
+    return (_configured_limit(conf, model, "max_output")
+            or _catalog_value(model, conf, "output", lambda n: n) or 0)
 
 
 def reply_cap(conf: dict, model: str) -> int:
@@ -370,6 +388,9 @@ def reply_cap(conf: dict, model: str) -> int:
     the model's own output limit, and the default where that limit is
     unknown or the service names no cap (OpenAI, Anthropic, a custom
     endpoint)."""
+    configured = _configured_limit(conf, model, "max_output")
+    if configured:
+        return configured
     cap = (ai_protocols.service_of(conf) or {}).get("max_tokens")
     limit = output_limit(conf, model) if cap else 0
     return min(cap, limit) if limit else ai_protocols.DEFAULT_MAX_TOKENS
@@ -435,7 +456,8 @@ def _facts(conf: dict, model: str, listed: dict, billing: str, wait) -> dict:
     seconds when it was never fetched. ``price`` only for a connection paid
     per token (``billing`` "api"); null for what nobody knows, a listing's
     price that varies (False) included."""
-    window = listed.get("context_window") or _catalog_value(model, conf, "window", lambda n: n, wait)
+    window = (_configured_limit(conf, model, "context_window")
+              or listed.get("context_window") or _catalog_value(model, conf, "window", lambda n: n, wait))
     images = listed.get("images")
     if images is None:
         images = _catalog_value(model, conf, "images", int, wait)
