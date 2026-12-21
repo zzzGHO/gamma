@@ -217,7 +217,7 @@ export function ProviderForm({ value, onCancel }) {
   const note = preset?.note ? t(preset.note) : !preset && service !== "custom" && protocol?.note ? t(protocol.note) : null;
   const choose = (next) => {
     const named = services.find((item) => item.id === next);
-    const reset = { service: next, models: "", test_model: "", billing: "" };
+    const reset = { service: next, models: "", model_limits: {}, test_model: "", billing: "" };
     if (named) setAiKeysForm((form) => ({ ...form, ...reset, protocol: named.protocol, base_url: named.base_url }));
     else if (next !== "custom") setAiKeysForm((form) => ({ ...form, ...reset, protocol: next, base_url: "" }));
     else setAiKeysForm((form) => ({ ...form, ...reset, ...(oauth ? { protocol: "openai", base_url: "" } : {}) }));
@@ -266,6 +266,22 @@ export function ProviderForm({ value, onCancel }) {
     if (!name) return;
     addCatalogModel(name);
     setCustomModel("");
+  };
+  const setModelLimit = (model, key, raw) => {
+    setAiKeysForm((form) => {
+      const all = { ...(form.model_limits || {}) };
+      const row = { ...(all[model] || {}) };
+      if (raw === "") {
+        delete row[key];
+      } else {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n <= 0) return form;
+        row[key] = Math.floor(n);
+      }
+      if (Object.keys(row).length) all[model] = row;
+      else delete all[model];
+      return { ...form, model_limits: all };
+    });
   };
   const billingAuto = autoBilling(aiKeysForm, aiKeysInfo);
   // A model's facts are its catalog's, priced only where its tokens are paid for.
@@ -405,6 +421,34 @@ export function ProviderForm({ value, onCancel }) {
           <div className="reportModalHint settingsNoMargin">
             {keyChecked ? t("No model list without a working key.") : aiModelCatalog.error}{" "}
             <button className="searchToggle" title={t("Retry loading the model list")} onClick={loadModelCatalog}><RefreshIcon size={14} /></button>
+          </div>
+        ) : null}
+        {formModels.length ? (
+          <div className="aiModelLimits">
+            <div className="aiModelLimitsHead">{t("Model limits")}</div>
+            <div className="aiModelLimitsHint">
+              {t("Optional. Blank uses the provider's listing or models.dev; a custom endpoint defaults to 8,192 output tokens.")}
+            </div>
+            {formModels.map((model) => {
+              const limits = aiKeysForm.model_limits?.[model] || {};
+              return (
+                <div className="aiModelLimitRow" key={model}>
+                  <span className="aiModelLimitName" title={model}>{model}</span>
+                  <label className="aiModelLimitField">
+                    <span>{t("Context window")}</span>
+                    <input type="number" min="1" step="1" inputMode="numeric" placeholder={t("Auto")}
+                      value={limits.context_window ?? ""}
+                      onChange={(event) => setModelLimit(model, "context_window", event.target.value)} />
+                  </label>
+                  <label className="aiModelLimitField">
+                    <span>{t("Max output")}</span>
+                    <input type="number" min="1" step="1" inputMode="numeric" placeholder={t("Auto")}
+                      value={limits.max_output ?? ""}
+                      onChange={(event) => setModelLimit(model, "max_output", event.target.value)} />
+                  </label>
+                </div>
+              );
+            })}
           </div>
         ) : null}
         <Field group label={t("Add by name")} hint={t("For a model the list doesn't show, or an endpoint that lists none")}>

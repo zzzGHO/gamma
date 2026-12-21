@@ -709,6 +709,9 @@ class AIProviderRequest(BaseModel):
     api_key: str | None = None   # required on add; omitted/empty on edit = keep
     base_url: str | None = None  # "" = protocol default
     models: str | None = None    # comma-separated model names; "" = none offered
+    # Optional per-model facts: {"<model>": {"context_window": n,
+    # "max_output": n}}; omitted leaves them, an empty value clears one.
+    model_limits: dict | None = None
     test_model: str | None = None  # model probes use (Test button / login check); "" = first model
     # How its calls are paid for, overriding the connection's own
     # (ai_settings.billing_of): "api", "subscription", "local"; "" = none.

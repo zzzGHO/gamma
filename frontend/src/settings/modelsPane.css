@@ -108,6 +108,31 @@ button.aiConnModel:disabled { cursor: default; }
 .aiServiceCaption svg { flex-shrink: 0; }
 /* A chip's × is a button: the chips 8 apart. */
 .aiModelChips { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.aiModelLimits { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0 var(--space-4); }
+.aiModelLimitsHead { font-size: var(--fs-sm); line-height: var(--lh-label); font-weight: 600; color: var(--text-primary); }
+.aiModelLimitsHint { font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); }
+.aiModelLimitRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.aiModelLimitName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-sm); line-height: var(--lh-label); color: var(--text-primary); padding-bottom: 6px; }
+.aiModelLimitField { display: flex; flex-direction: column; gap: var(--space-1);
+  font-size: var(--fs-xs); line-height: var(--lh-caption); color: var(--text-hint); }
+.aiModelLimitField input {
+  width: 116px; box-sizing: border-box; padding: 5px 7px;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-sm, 5px);
+  background: var(--bg-input, transparent); color: var(--text-primary); font: inherit;
+}
+@media (max-width: 480px) {
+  .aiModelLimitRow { grid-template-columns: 1fr 1fr; }
+  .aiModelLimitName { grid-column: 1 / -1; padding-bottom: 0; }
+  .aiModelLimitField input { width: 100%; }
+}
 /* The search and its refresh, the name and its Add: two buttons' room apart. */
 .aiConnForm .aiProvPwForm { gap: var(--space-4); }
 /* The checklist is a grid whose rows share its columns (subgrid): the

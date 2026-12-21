@@ -533,6 +533,13 @@ quota reader reads it), `key_optional` and `versioned` for each one. An absent f
   output limit from models.dev and left at the default 8,192 when that
   limit is unknown. OpenAI, Anthropic, OpenRouter, the other presets and
   custom endpoints keep 8,192.
+- `model_limits`: optional per-model overrides stored on the connection:
+  `{"<model>": {"context_window": n, "max_output": n}}`. The connect dialog's
+  **Model limits** rows edit them for each picked model; leaving a field
+  blank keeps the provider-listing/models.dev value. A context override
+  wins for the context ring, chat-window fitting and model facts; a
+  `max_output` override wins for `reply_cap` (and therefore the chat's
+  output budget). A removed model drops its override.
 - `note`: a sentence shown under the plan. Plan labels and notes are a
   fixed vocabulary the browser translates (`SERVICE_WORDING` in
   `settings/providerEditor.js` names them for the catalog).

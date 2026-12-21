@@ -7,6 +7,9 @@ Users manage a LIST of provider entries (Settings → AI → Models), each:
    key_optional), "base_url": "" = protocol default, "models": "a, b" =
    comma list ("" = none offered yet), "test_model", "created_at",
    "billing": an override of how its calls are paid for (billing_of),
+   "model_limits": {"<model>": {"context_window": n, "max_output": n}} —
+   optional per-model overrides of the facts models.dev and the provider
+   listing would otherwise supply (context window and reply cap),
    "tool_checks": whether each model calls tools on it}
 
 Which model each task uses is the account's ``ai-models`` pref
@@ -62,6 +65,9 @@ MAX_URL_LEN = 300
 MAX_MODELS_LEN = 1000
 MAX_NAME_LEN = 60
 MAX_PROVIDERS = 20
+# Per-model overrides are a safety bound only: real limits are the provider's.
+MAX_CONTEXT_WINDOW = 100_000_000
+MAX_OUTPUT_TOKENS = 10_000_000
 MAX_TOOL_REASON = 200
 # An entry's billing override ("" = from the connection: billing_of).
 BILLING_OVERRIDES = ("", "api", "subscription", "local")
@@ -136,6 +142,43 @@ def apply_provider_fields(entry: dict, fields) -> None:
             raise HTTPException(status_code=400, detail="model list too long")
         entry["models"] = models
         _prune_tool_checks(entry)
+    limits = getattr(fields, "model_limits", None)
+    if limits is not None:
+        if not isinstance(limits, dict):
+            raise HTTPException(status_code=400, detail="model limits must be an object")
+        picked = set(entry_models(entry))
+        clean = {}
+        for model, row in limits.items():
+            if not isinstance(row, dict):
+                raise HTTPException(status_code=400, detail="each model's limits must be an object")
+            out = {}
+            for key, cap in (("context_window", MAX_CONTEXT_WINDOW),
+                             ("max_output", MAX_OUTPUT_TOKENS)):
+                raw = row.get(key)
+                if raw is None or raw == "":
+                    continue
+                if isinstance(raw, bool):
+                    raise HTTPException(status_code=400, detail=f"{key} must be a positive whole number")
+                try:
+                    value = int(raw)
+                except (TypeError, ValueError):
+                    raise HTTPException(status_code=400, detail=f"{key} must be a positive whole number")
+                if value <= 0 or value > cap:
+                    raise HTTPException(status_code=400, detail=f"{key} must be between 1 and {cap}")
+                out[key] = value
+            if str(model) in picked and out:
+                clean[str(model)] = out
+        if clean:
+            entry["model_limits"] = clean
+        else:
+            entry.pop("model_limits", None)
+    elif fields.models is not None:
+        # A model taken off the connection takes its limits with it.
+        current = model_limits(entry)
+        if current:
+            entry["model_limits"] = current
+        else:
+            entry.pop("model_limits", None)
     if fields.test_model is not None:
         test_model = str(fields.test_model).strip()
         if len(test_model) > 100:
@@ -217,6 +260,7 @@ def mask_entry(entry: dict, hint: bool = True) -> dict:
         "key_hint": (f"…{key[-4:]}" if len(key) >= 12 else ("set" if key else "")) if hint else "",
         "base_url": (entry.get("base_url") or "").strip(),
         "models": (entry.get("models") or "").strip(),
+        "model_limits": model_limits(entry),
         "test_model": (entry.get("test_model") or "").strip(),
         "created_at": entry.get("created_at") or "",
         # Sign-in entries: connection status + account label only, never
@@ -572,6 +616,35 @@ def entry_models(entry: dict) -> list:
     return [m.strip() for m in (entry.get("models") or "").split(",") if m.strip()]
 
 
+def model_limits(entry: dict) -> dict:
+    """Per-model overrides stored on an entry, pruned to the picked models.
+
+    Each value is ``{"context_window": tokens, "max_output": tokens}``; only
+    positive whole numbers are kept.  A missing number means "use the
+    provider listing or models.dev", and an unknown/removed model is dropped.
+    """
+    stored = entry.get("model_limits") if isinstance(entry.get("model_limits"), dict) else {}
+    picked = set(entry_models(entry))
+    out = {}
+    for model, row in stored.items():
+        if model not in picked or not isinstance(row, dict):
+            continue
+        clean = {}
+        for key in ("context_window", "max_output"):
+            value = row.get(key)
+            if isinstance(value, bool):
+                continue
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                continue
+            if value > 0:
+                clean[key] = value
+        if clean:
+            out[str(model)] = clean
+    return out
+
+
 # --- whether a model calls tools on its connection ----------------------------
 # A model's first chat with tools checks whether it calls them on this
 # connection (routers/ai.py _checked_tools, docs/dev/ai.md "Models that
@@ -806,6 +879,8 @@ def _registry(user_id: str, refresh: bool = True) -> tuple[dict, list, int]:
             "name": name,
             # How its calls are paid for: the recorder and the masked entry read it.
             "billing": billing_of(e),
+            # Optional per-model context/output overrides for this connection.
+            "model_limits": model_limits(e),
         }
         service = service_id(e)
         if proto.auth == "oauth":
